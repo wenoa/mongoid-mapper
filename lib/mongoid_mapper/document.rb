@@ -20,8 +20,9 @@ module MongoidMapper
     end
 
     def persisted_method(method_name, options = {})
-      field_name = :"_#{options[:as] || method_name}"
-      before_save { self[field_name] = send method_name }
+      field_name = options[:as] || method_name
+      method = instance_method(method_name)
+      before_save { self[field_name] = method.bind(self).call }
       field(field_name, options)
     end
 

@@ -121,7 +121,7 @@ RSpec.describe(MongoidMapper, "reopened Mongoid::Document") {
   }
 
   describe("persisted_method") {
-    it("persists the method result into a field prefixed with an underscore") {
+    it("persists the method result into a field with the method's name") {
       klass = document {
         store_in collection: "documents"
 
@@ -135,7 +135,7 @@ RSpec.describe(MongoidMapper, "reopened Mongoid::Document") {
       a_document = klass.create!
       stored = klass.collection.find(_id: a_document._id).first
 
-      expect(stored["_initials"]).to eq("AB")
+      expect(stored["initials"]).to eq("AB")
     }
 
     it("uses the :as option to name the persisted field") {
@@ -148,7 +148,7 @@ RSpec.describe(MongoidMapper, "reopened Mongoid::Document") {
       a_document = klass.create!(name: "Acme")
       stored = klass.collection.find(_id: a_document._id).first
 
-      expect(stored["_normalized_name"]).to eq("Acme")
+      expect(stored["normalized_name"]).to eq("Acme")
     }
   }
 
