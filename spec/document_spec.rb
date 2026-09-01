@@ -121,6 +121,38 @@ RSpec.describe(MongoidMapper, "reopened Mongoid::Document") {
   }
 
   describe("persisted_method") {
+    it("computes the value while the field is empty") {
+      klass = document {
+        store_in collection: "documents"
+
+        def initials
+          "AB"
+        end
+
+        persisted_method :initials
+      }
+
+      expect(klass.new.initials).to eq("AB")
+    }
+
+    it("returns the stored value once the field is filled") {
+      klass = document {
+        store_in collection: "documents"
+        field :name
+
+        def initials
+          name
+        end
+
+        persisted_method :initials
+      }
+
+      a_document = klass.create!(name: "AB")
+      a_document.name = "XY"
+
+      expect(a_document.initials).to eq("AB")
+    }
+
     it("persists the method result into a field with the method's name") {
       klass = document {
         store_in collection: "documents"

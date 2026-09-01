@@ -24,6 +24,7 @@ module MongoidMapper
       method = instance_method(method_name)
       before_save { self[field_name] = method.bind(self).call }
       field(field_name, options)
+      define_method(method_name) { self[field_name].nil? ? method.bind(self).call : self[field_name] }
     end
 
     private
