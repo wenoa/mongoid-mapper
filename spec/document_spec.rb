@@ -173,14 +173,34 @@ RSpec.describe(MongoidMapper, "reopened Mongoid::Document") {
     it("uses the :as option to name the persisted field") {
       klass = document {
         store_in collection: "documents"
-        field :name
-        persisted_method :name, as: :normalized_name
+
+        def initials
+          "AB"
+        end
+
+        persisted_method :initials, as: :normalized_initials
       }
 
-      a_document = klass.create!(name: "Acme")
+      a_document = klass.create!
       stored = klass.collection.find(_id: a_document._id).first
 
-      expect(stored["normalized_name"]).to eq("Acme")
+      expect(stored).to(
+        eq({
+          "_id" => a_document._id,
+          "normalized_initials" => "AB",
+        })
+      )
+    }
+
+    it("fails when a field with the method's name already exists") {
+      expect {
+        document {
+          store_in collection: "documents"
+          field :initials
+
+          persisted_method :initials
+        }
+      }.to raise_error(ArgumentError, /initials/)
     }
   }
 

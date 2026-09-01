@@ -20,6 +20,8 @@ module MongoidMapper
     end
 
     def persisted_method(method_name, options = {})
+      raise(ArgumentError, "#{method_name} is already a field") if fields.key?(method_name.to_s)
+
       field_name = options[:as] || method_name
       method = instance_method(method_name)
       before_save { self[field_name] = method.bind(self).call }
