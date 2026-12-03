@@ -30,6 +30,22 @@ rescue Mongo::Error::DuplicateKey
 end
 ```
 
+## Identity map
+
+While an identity map is open, each stored document has a single instance in memory: reading a
+document that was already read returns that same instance. The map belongs to the thread that opened
+it and is discarded when the block ends. A block that finds a map open shares it.
+
+```ruby
+MongoidMapper.with_identity_map {
+  Mongoid.transaction {
+    # ...
+  }
+}
+```
+
+Without a map open, every read builds its own instance, as in plain Mongoid.
+
 ## Tests
 
 The suite runs in the `app` service, next to a MongoDB replica set:
