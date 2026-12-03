@@ -8,5 +8,9 @@ module MongoidMapper
     def instance_for(_a_class, _an_id)
       yield
     end
+
+    def saving(_a_document)
+      yield
+    end
   end
 end

@@ -8,6 +8,7 @@ require_relative "mongoid_mapper/document"
 require_relative "mongoid_mapper/identity_map"
 require_relative "mongoid_mapper/no_identity_map"
 require_relative "mongoid_mapper/identity_mapped_factory"
+require_relative "mongoid_mapper/identity_mapped_document"
 
 module MongoidMapper
   class << self

@@ -5,6 +5,20 @@ module IdentityMapSpec
     store_in collection: "customers"
 
     field :name
+    field :phone
+    field :code
+    index({ code: 1 }, { unique: true })
+    validates :name, presence: true
+    embeds_many :addresses, class_name: "IdentityMapSpec::Address", inverse_of: :customer
+  end
+
+  class Address
+    include Mongoid::Document
+
+    embedded_in :customer, class_name: "IdentityMapSpec::Customer", inverse_of: :addresses
+
+    field :street
+    validates :street, presence: true
   end
 
   class Delivery
@@ -88,6 +102,15 @@ RSpec.describe(MongoidMapper, "with_identity_map") {
       }
     }
 
+    it("a document saved in the map returns the saved instance") {
+      MongoidMapper.with_identity_map {
+        customer = customer_class.new(name: "Ana")
+        customer.save
+
+        expect(read(customer)).to be(customer)
+      }
+    }
+
     it("a document of a subclass through its base class returns the instance read through the subclass") {
       dog = IdentityMapSpec::Dog.create!(name: "Rex")
 
@@ -104,6 +127,79 @@ RSpec.describe(MongoidMapper, "with_identity_map") {
         weights = [first_delivery, second_delivery].map { |a_delivery| read(a_delivery).package.weight }
 
         expect(weights).to eq([1, 2])
+      }
+    }
+  }
+
+  describe("a failed save") {
+    context("of a stored document") {
+      context("rejected by its validations") {
+        let!(:stored) { customer_class.create!(name: "Ana", addresses: [{ street: "Mitre" }]) }
+        let(:customer) { read(stored) }
+
+        it("leaves it as stored") {
+          MongoidMapper.with_identity_map {
+            customer.name = ""
+
+            expect { customer.save! }.to raise_error(Mongoid::Errors::Validations)
+            expect(customer.name).to eq("Ana")
+          }
+        }
+
+        it("without raising leaves it as stored") {
+          MongoidMapper.with_identity_map {
+            customer.name = ""
+            customer.save
+
+            expect(customer.name).to eq("Ana")
+          }
+        }
+
+        it("leaves its embedded documents as stored") {
+          MongoidMapper.with_identity_map {
+            customer.addresses.first.street = "Sarmiento"
+            customer.name = ""
+
+            expect { customer.save! }.to raise_error(Mongoid::Errors::Validations)
+            expect(customer.addresses.first.street).to eq("Mitre")
+          }
+        }
+      }
+
+      context("rejected by the database") {
+        around { |an_example| MongoidMapper.with_identity_map { an_example.run } }
+
+        let!(:customer) { customer_class.create!(name: "Ana", code: "B") }
+
+        before {
+          customer_class.create_indexes
+          customer_class.create!(name: "Eva", code: "A")
+          customer.code = "A"
+        }
+
+        it("leaves it as stored") {
+          expect { customer.save }.to raise_error(Mongo::Error::DuplicateKey)
+          expect(customer.code).to eq("B")
+        }
+      }
+    }
+
+    it("of an embedded document leaves it as stored") {
+      MongoidMapper.with_identity_map {
+        address = customer_class.create!(name: "Ana", addresses: [{ street: "Mitre" }]).addresses.first
+
+        expect { address.update!(street: "") }.to raise_error(Mongoid::Errors::Validations)
+        expect(address.street).to eq("Mitre")
+      }
+    }
+
+    it("of a new document keeps the values assigned to it") {
+      MongoidMapper.with_identity_map {
+        customer = customer_class.new(name: "")
+        customer.phone = "555"
+
+        expect { customer.save! }.to raise_error(Mongoid::Errors::Validations)
+        expect(customer.phone).to eq("555")
       }
     }
   }
