@@ -32,8 +32,9 @@ end
 
 ## Tests
 
-The suite expects a MongoDB replica set running on the default port:
+The suite runs in the `app` service, next to a MongoDB replica set:
 
 ```sh
-docker run --rm -p 27017:27017 --hostname localhost mongodb/mongodb-atlas-local:8.0.4
+docker compose up -d --build
+docker compose exec app bundle exec rake
 ```

@@ -12,7 +12,7 @@ end
 require_relative "../lib/mongoid_mapper"
 
 Mongoid.configure { |config|
-  config.clients.default = { uri: ENV.fetch("MONGODB_URL", "mongodb://localhost/test") }
+  config.clients.default = { uri: ENV.fetch("MONGODB_URL") }
 }
 
 Mongo::Logger.logger.level = Logger::ERROR

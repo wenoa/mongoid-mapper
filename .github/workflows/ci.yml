@@ -7,19 +7,19 @@ jobs:
   test:
     name: "🧪 Test"
     runs-on: ubuntu-22.04
+    # The same images and the same URL as docker-compose.yml.
+    container: ruby:4.0.3
+    env:
+      MONGODB_URL: mongodb://mongodb/test
     services:
       mongodb:
-        image: mongodb/mongodb-atlas-local:8.0.4
-        ports:
-          - 27017:27017
-        options: --hostname localhost
+        image: cperezabo/mongors:9.0.8
+        options: --hostname mongodb
     steps:
       - uses: actions/checkout@v6
 
-      - name: "⚙️ Install Ruby and dependencies"
-        uses: ruby/setup-ruby@v1
-        with:
-          bundler-cache: true
+      - name: "⚙️ Install dependencies"
+        run: bundle install
 
       - name: "🎨 Lint"
         run: bundle exec rubocop
