@@ -12,5 +12,13 @@ module MongoidMapper
     def saving(_a_document)
       yield
     end
+
+    def deleting(_a_document)
+      yield
+    end
+
+    def deleting_the_documents_reached_by(_a_context)
+      yield
+    end
   end
 end

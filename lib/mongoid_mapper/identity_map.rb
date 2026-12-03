@@ -32,6 +32,12 @@ module MongoidMapper
       instances_of_the_class.fetch(an_id) { instances_of_the_class[an_id] = yield }
     end
 
+    def instances_already_read(a_class, some_ids)
+      instances_of(a_class)
+        .slice(*some_ids)
+        .values
+    end
+
     # A failed save leaves the document as it is stored, like a model that validates before changing. A save fails
     # with an error, or without one when the document keeps the changes it could not write.
     def saving(a_document)
@@ -39,6 +45,21 @@ module MongoidMapper
     rescue StandardError
       a_document.restore_to_what_is_stored
       raise
+    end
+
+    def deleting(a_document)
+      yield.tap { deleted a_document }
+    end
+
+    # A delete by query does not go through the instances: the ones it reaches end up deleted in memory too.
+    def deleting_the_documents_reached_by(a_context)
+      reached_instances = instances_already_read(a_context.klass, a_context.pluck(:_id))
+      yield.tap {
+        reached_instances.each { |an_instance|
+          an_instance.deleted_by_a_query
+          deleted an_instance
+        }
+      }
     end
 
     private
@@ -56,6 +77,10 @@ module MongoidMapper
     def register(a_document)
       root = a_document._root
       instances_of(root.class)[root._id] = root
+    end
+
+    def deleted(a_document)
+      a_document.release_from_the_parents_in(self)
     end
   end
 end

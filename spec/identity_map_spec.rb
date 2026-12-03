@@ -9,7 +9,17 @@ module IdentityMapSpec
     field :code
     index({ code: 1 }, { unique: true })
     validates :name, presence: true
+    has_many :orders, class_name: "IdentityMapSpec::Order", inverse_of: :customer
     embeds_many :addresses, class_name: "IdentityMapSpec::Address", inverse_of: :customer
+  end
+
+  class Order
+    include Mongoid::Document
+
+    store_in collection: "orders"
+
+    field :total
+    belongs_to :customer, class_name: "IdentityMapSpec::Customer", inverse_of: :orders
   end
 
   class Address
@@ -19,6 +29,15 @@ module IdentityMapSpec
 
     field :street
     validates :street, presence: true
+    belongs_to :city, class_name: "IdentityMapSpec::City", optional: true
+  end
+
+  class City
+    include Mongoid::Document
+
+    store_in collection: "cities"
+
+    field :name
   end
 
   class Delivery
@@ -51,6 +70,8 @@ end
 
 RSpec.describe(MongoidMapper, "with_identity_map") {
   let(:customer_class) { IdentityMapSpec::Customer }
+  let(:order_class) { IdentityMapSpec::Order }
+  let(:city_class) { IdentityMapSpec::City }
 
   def read(a_document)
     a_document.class.find(a_document._id)
@@ -204,11 +225,109 @@ RSpec.describe(MongoidMapper, "with_identity_map") {
     }
   }
 
+  describe("deleting a document") {
+    context("that has a parent") {
+      let(:customer) { customer_class.create!(name: "Ana") }
+      let!(:order) { order_class.create!(total: 10, customer:) }
+
+      context("after the parent read its children") {
+        it("leaves it out of the parent's children") {
+          MongoidMapper.with_identity_map {
+            parent = read(customer)
+            parent.orders.to_a
+            read(order).delete
+
+            expect(parent.orders.to_a).to eq([])
+          }
+        }
+      }
+
+      context("without reading the parent in the map") {
+        it("removes it from the database") {
+          MongoidMapper.with_identity_map { read(order).delete }
+
+          expect(order_class.count).to eq(0)
+        }
+      }
+    }
+
+    it("embedded, referencing a document read in the map with no relation back to it, removes it from its root") {
+      city = city_class.create!(name: "Rosario")
+      stored = customer_class.create!(name: "Ana", addresses: [{ street: "Mitre", city: }])
+
+      MongoidMapper.with_identity_map {
+        read(city)
+        read(stored).addresses.first.delete
+      }
+
+      expect(read(stored).addresses).to eq([])
+    }
+  }
+
+  describe("deleting by query") {
+    let!(:stored) { customer_class.create!(name: "Ana") }
+
+    it("marks as deleted the instances it matches") {
+      MongoidMapper.with_identity_map {
+        customer = read(stored)
+        customer_class.where(name: "Ana").delete_all
+
+        expect(customer).to be_destroyed
+      }
+    }
+
+    it("leaves alone the instances it does not match") {
+      other = customer_class.create!(name: "Eva")
+
+      MongoidMapper.with_identity_map {
+        customer_class.all.to_a
+        customer_class.where(name: "Ana").delete_all
+
+        expect(read(other)).not_to be_destroyed
+      }
+    }
+
+    it("leaves the deleted documents out of the children their parents already read") {
+      order_class.create!(total: 10, customer: stored)
+
+      MongoidMapper.with_identity_map {
+        customer = read(stored)
+        customer.orders.to_a
+        order_class.where(customer_id: customer._id).delete
+
+        expect(customer.orders.to_a).to eq([])
+      }
+    }
+
+    it("deletes the documents never read too") {
+      customer_class.create!(name: "Eva")
+
+      MongoidMapper.with_identity_map {
+        read(stored)
+        customer_class.delete_all
+      }
+
+      expect(customer_class.count).to eq(0)
+    }
+  }
+
   describe("without a map") {
     let!(:customer) { customer_class.create!(name: "Ana") }
 
     it("each read returns a different instance") {
       expect(read(customer)).not_to be(read(customer))
+    }
+
+    it("a delete by query removes the documents") {
+      customer_class.delete_all
+
+      expect(customer_class.count).to eq(0)
+    }
+
+    it("deleting a document removes it from the database") {
+      customer.delete
+
+      expect(customer_class.count).to eq(0)
     }
   }
 }
