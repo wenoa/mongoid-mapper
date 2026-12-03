@@ -311,6 +311,24 @@ RSpec.describe(MongoidMapper, "with_identity_map") {
     }
   }
 
+  describe("updating by query") {
+    around { |an_example| MongoidMapper.with_identity_map { an_example.run } }
+
+    it("updates the instance in the map") {
+      customer = customer_class.create!(name: "Ana")
+
+      customer_class.where(_id: customer._id).find_one_and_update("$set" => { name: "Eva" })
+
+      expect(customer.name).to eq("Eva")
+    }
+
+    it("that creates the document with upsert does not fail") {
+      expect {
+        customer_class.where(name: "Eva").find_one_and_update({ "$set" => { phone: "555" } }, upsert: true)
+      }.not_to raise_error
+    }
+  }
+
   describe("without a map") {
     let!(:customer) { customer_class.create!(name: "Ana") }
 

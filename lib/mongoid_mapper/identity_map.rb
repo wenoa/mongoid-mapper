@@ -62,6 +62,10 @@ module MongoidMapper
       }
     end
 
+    def refresh(a_document)
+      a_document.reload
+    end
+
     private
 
     def instances_of(a_class)

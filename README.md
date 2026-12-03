@@ -47,6 +47,7 @@ MongoidMapper.with_identity_map {
 - An embedded document builds its own instance.
 - A failed save, with an error or returning `false`, leaves the document as it is stored.
 - A delete, also by query, leaves the parent of the deleted document to read its children again.
+- `find_one_and_update` leaves the instance already read with the update.
 
 Without a map open, every read builds its own instance, as in plain Mongoid.
 

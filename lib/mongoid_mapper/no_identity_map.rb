@@ -20,5 +20,7 @@ module MongoidMapper
     def deleting_the_documents_reached_by(_a_context)
       yield
     end
+
+    def refresh(_a_document); end
   end
 end
