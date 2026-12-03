@@ -202,6 +202,18 @@ RSpec.describe(MongoidMapper, "with_identity_map") {
           expect { customer.save }.to raise_error(Mongo::Error::DuplicateKey)
           expect(customer.code).to eq("B")
         }
+
+        it("inside a transaction leaves it as stored") {
+          expect { Mongoid.transaction { customer.save } }.to raise_error(Mongo::Error::DuplicateKey)
+          expect(customer.code).to eq("B")
+        }
+
+        it("after another transaction was committed leaves it as stored") {
+          Mongoid.transaction { customer_class.create!(name: "Lía") }
+
+          expect { customer.save }.to raise_error(Mongo::Error::DuplicateKey)
+          expect(customer.code).to eq("B")
+        }
       }
     }
 
@@ -329,6 +341,128 @@ RSpec.describe(MongoidMapper, "with_identity_map") {
     }
   }
 
+  describe("a transaction") {
+    around { |an_example| MongoidMapper.with_identity_map { an_example.run } }
+
+    let!(:customer) { customer_class.create!(name: "Ana") }
+
+    it("retried after a transient error starts again from what is stored") {
+      names_at_the_start_of_each_attempt = []
+
+      Mongoid.transaction {
+        names_at_the_start_of_each_attempt << customer.name
+        customer.update!(name: "Eva")
+        next if names_at_the_start_of_each_attempt.size > 1
+
+        raise(Mongo::Error
+          .new("write conflict")
+          .tap { |an_error| an_error.add_label("TransientTransactionError") })
+      }
+
+      expect(names_at_the_start_of_each_attempt).to eq(["Ana", "Ana"])
+    }
+
+    it("that was committed leaves as deleted the documents it deleted") {
+      Mongoid.transaction { customer.delete }
+
+      expect(customer).to be_destroyed
+    }
+
+    context("rolled back") {
+      it("restores the documents it wrote") {
+        Mongoid.transaction {
+          customer.update!(name: "Eva")
+          raise Mongoid::Errors::Rollback
+        }
+
+        expect(customer.name).to eq("Ana")
+      }
+
+      it("restores the embedded documents it wrote") {
+        address = customer.addresses.create!(street: "Mitre")
+
+        Mongoid.transaction {
+          address.update!(street: "Sarmiento")
+          raise Mongoid::Errors::Rollback
+        }
+
+        expect(address.street).to eq("Mitre")
+      }
+
+      it("leaves the documents it created as new") {
+        new_customer = customer_class.new(name: "Eva")
+
+        Mongoid.transaction {
+          new_customer.save!
+          raise Mongoid::Errors::Rollback
+        }
+
+        expect(new_customer).to be_new_record
+      }
+
+      it("restores the documents it deleted") {
+        Mongoid.transaction {
+          customer.delete
+          raise Mongoid::Errors::Rollback
+        }
+
+        expect(customer).not_to be_destroyed
+      }
+
+      it("restores the documents its queries deleted") {
+        Mongoid.transaction {
+          customer_class.delete_all
+          raise Mongoid::Errors::Rollback
+        }
+
+        expect(customer).not_to be_destroyed
+      }
+    }
+
+    context("that read related documents from other collections") {
+      context("once it ends") {
+        it("lets later reads find what was stored after it") {
+          Mongoid.transaction { customer.orders.to_a }
+          order_class.collection.insert_one(total: 10, customer_id: customer._id)
+
+          expect(customer.orders.map(&:total)).to eq([10])
+        }
+
+        it("lets later reads from its embedded documents find what was stored after it") {
+          city_id = BSON::ObjectId.new
+          address = customer.addresses.create!(street: "Mitre", city_id:)
+
+          Mongoid.transaction { address.city }
+          city_class.collection.insert_one(_id: city_id, name: "Rosario")
+
+          expect(address.city).to eq(city_class.find(city_id))
+        }
+
+        it("keeps the instances of the embedded documents already read") {
+          address = customer.addresses.create!(street: "Mitre")
+
+          Mongoid.transaction { customer.orders.to_a }
+
+          expect(customer.addresses.first).to be(address)
+        }
+      }
+
+      context("once it fails") {
+        it("lets later reads find what was stored after it") {
+          expect {
+            Mongoid.transaction {
+              customer.orders.to_a
+              raise "failed request"
+            }
+          }.to raise_error("failed request")
+          order_class.collection.insert_one(total: 10, customer_id: customer._id)
+
+          expect(customer.orders.map(&:total)).to eq([10])
+        }
+      }
+    }
+  }
+
   describe("without a map") {
     let!(:customer) { customer_class.create!(name: "Ana") }
 
@@ -346,6 +480,12 @@ RSpec.describe(MongoidMapper, "with_identity_map") {
       customer.delete
 
       expect(customer_class.count).to eq(0)
+    }
+
+    it("a transaction stores what it writes") {
+      Mongoid.transaction { customer.update!(name: "Eva") }
+
+      expect(read(customer).name).to eq("Eva")
     }
   }
 }

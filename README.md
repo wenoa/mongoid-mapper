@@ -45,9 +45,14 @@ MongoidMapper.with_identity_map {
 ```
 
 - An embedded document builds its own instance.
-- A failed save, with an error or returning `false`, leaves the document as it is stored.
+- A failed save, with an error or returning `false`, leaves the document as it is stored. Inside a
+  transaction, a save the database rejects is restored when the attempt or the transaction ends, because
+  nothing can be read in an aborted transaction.
 - A delete, also by query, leaves the parent of the deleted document to read its children again.
 - `find_one_and_update` leaves the instance already read with the update.
+- What a failed transaction attempt wrote, embedded documents included, is restored from the database,
+  both before the driver retries the block and after a rollback. When a transaction ends, the
+  associations to other collections are released, so the next read uses the current session.
 
 Without a map open, every read builds its own instance, as in plain Mongoid.
 

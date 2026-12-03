@@ -22,5 +22,13 @@ module MongoidMapper
     end
 
     def refresh(_a_document); end
+
+    def during_a_transaction
+      yield
+    end
+
+    def during_a_transaction_attempt
+      yield
+    end
   end
 end

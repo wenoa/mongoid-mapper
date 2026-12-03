@@ -21,10 +21,17 @@ module MongoidMapper
 
     def initialize
       @instances_by_collection = Hash.new { |instances, a_collection_name| instances[a_collection_name] = {} }
+      @transaction = NoTransaction.new
     end
 
     def during
       yield
+    end
+
+    def instances
+      @instances_by_collection
+        .values
+        .flat_map(&:values)
     end
 
     def instance_for(a_class, an_id)
@@ -38,12 +45,16 @@ module MongoidMapper
         .values
     end
 
+    def forget(a_document)
+      instances_of(a_document.class).delete(a_document._id)
+    end
+
     # A failed save leaves the document as it is stored, like a model that validates before changing. A save fails
     # with an error, or without one when the document keeps the changes it could not write.
     def saving(a_document)
       yield.tap { settle a_document }
     rescue StandardError
-      a_document.restore_to_what_is_stored
+      @transaction.failed_to_write a_document
       raise
     end
 
@@ -66,12 +77,28 @@ module MongoidMapper
       a_document.reload
     end
 
+    # Associations to other collections keep the session they were read in: when the transaction ends, they are
+    # released so that the next read uses the current session.
+    def during_a_transaction
+      @transaction = TransactionWrites.new
+      yield
+    ensure
+      @transaction.ended
+      @transaction = NoTransaction.new
+      instances.each(&:release_associations_to_other_collections)
+    end
+
+    def during_a_transaction_attempt(&)
+      @transaction.attempt(&)
+    end
+
     private
 
     def instances_of(a_class)
       @instances_by_collection[a_class.collection_name]
     end
 
+    # A save that fails without an error does not reach the database: the transaction can still read.
     def settle(a_document)
       return a_document.restore_to_what_is_stored if a_document.changed?
 
@@ -81,10 +108,12 @@ module MongoidMapper
     def register(a_document)
       root = a_document._root
       instances_of(root.class)[root._id] = root
+      @transaction.wrote a_document
     end
 
     def deleted(a_document)
       a_document.release_from_the_parents_in(self)
+      @transaction.wrote a_document
     end
   end
 end
