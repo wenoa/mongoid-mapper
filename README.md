@@ -56,6 +56,25 @@ MongoidMapper.with_identity_map {
 
 Without a map open, every read builds its own instance, as in plain Mongoid.
 
+### Verifying what was stored
+
+With a single instance per document, a test no longer reads back what it already holds.
+`differences_with_what_is_stored` compares every instance of a map with its stored document, so a missing save
+still fails the test:
+
+```ruby
+require "mongoid_mapper/persistence_verifier"
+
+RSpec.configure { |config|
+  config.around { |example|
+    MongoidMapper.with_identity_map { |identity_map|
+      example.run
+      expect(MongoidMapper.differences_with_what_is_stored(identity_map)).to eq([])
+    }
+  }
+}
+```
+
 ## Tests
 
 The suite runs in the `app` service, next to a MongoDB replica set:
