@@ -2,6 +2,11 @@ services:
   mongodb:
     image: cperezabo/mongors:9.0.8
     hostname: mongodb
+    # Each example drops and creates collections; WiredTiger keeps the dropped ones open for a while.
+    ulimits:
+      nofile:
+        soft: 64000
+        hard: 64000
   app:
     build: .
     environment:

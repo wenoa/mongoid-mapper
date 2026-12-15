@@ -17,8 +17,6 @@ RSpec.describe(MongoidMapper::DuplicateKeyDetection) {
 
   it("leaves other operation failures untouched") {
     expect { a_document_class.collection.aggregate([{ "$unknownStage" => 1 }]).to_a }
-      .to raise_error(Mongo::Error::OperationFailure) { |error|
-        expect(error).not_to be_a(Mongo::Error::DuplicateKey)
-      }
+      .to raise_error(an_instance_of(Mongo::Error::OperationFailure))
   }
 }

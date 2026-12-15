@@ -8,7 +8,10 @@
 module MongoidMapper
   module Initialize
     def initialize(*, **)
-      Mongoid::Document.instance_method(:initialize).bind(self).call(*, **)
+      Mongoid::Document
+        .instance_method(:initialize)
+        .bind(self)
+        .call(*, **)
     end
   end
 
@@ -24,7 +27,11 @@ module MongoidMapper
 
       field_name = options[:as] || method_name
       method = instance_method(method_name)
-      before_save { self[field_name] = method.bind(self).call }
+      before_save {
+        self[field_name] = method
+          .bind(self)
+          .call
+      }
       field(field_name, options)
       define_method(method_name) { self[field_name].nil? ? method.bind(self).call : self[field_name] }
     end
@@ -34,25 +41,36 @@ module MongoidMapper
     def autosave_on(method_name)
       old_method = instance_method(method_name)
       define_method(method_name) { |*args, **kwargs|
-        old_method.bind(self).call(*args, **kwargs).tap { save! }
+        old_method
+          .bind(self)
+          .call(*args, **kwargs)
+          .tap { save! }
       }
     end
 
     def inherited(subclass)
       super
       subclass.prepend(Initialize)
-      subclass.subclasses.each(&method(:inherited))
+      subclass
+        .subclasses
+        .each(&method(:inherited))
     end
   end
 
   module DocumentHook
     def included(base)
       super
-      base.singleton_class.prepend(ClassMethods)
+      base
+        .singleton_class
+        .prepend(ClassMethods)
       base.prepend(Initialize)
-      base.subclasses.each(&base.method(:inherited))
+      base
+        .subclasses
+        .each(&base.method(:inherited))
     end
   end
 end
 
-Mongoid::Document.singleton_class.prepend(MongoidMapper::DocumentHook)
+Mongoid::Document
+  .singleton_class
+  .prepend(MongoidMapper::DocumentHook)

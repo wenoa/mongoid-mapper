@@ -16,13 +16,13 @@ RSpec.describe(MongoidMapper::TransactionAwareCollection) {
   let(:a_document) { a_document_class.create!(value: "a") }
 
   it("aggregations see the changes pending in the transaction") {
-    Mongoid.transaction {
+    updated_document = Mongoid.transaction {
       a_document.update!(value: "b")
 
-      updated_document = a_document_class.collection.aggregate([]).first
-
-      expect(updated_document["value"]).to eq("b")
+      a_document_class.collection.aggregate([]).first
     }
+
+    expect(updated_document["value"]).to eq("b")
   }
 
   it("respects the session explicitly provided in the options") {

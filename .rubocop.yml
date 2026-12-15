@@ -30,6 +30,9 @@ Style/Documentation:
 Style/FrozenStringLiteralComment:
   EnforcedStyle: never
 
+Style/EmptyMethod:
+  EnforcedStyle: expanded
+
 Style/Lambda:
   EnforcedStyle: literal
 
