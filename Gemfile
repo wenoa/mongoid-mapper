@@ -4,7 +4,7 @@ gemspec
 
 group(:development) {
   # The revision of Mongoid the application that uses the gem runs on.
-  gem "mongoid", github: "mongodb/mongoid", ref: "9d6c06129804f0a8547a2af7dd97fa2857ae62e7"
+  gem "mongoid", github: "mongodb/mongoid", ref: "24cbbe924a6448b5ee35d51253a408226ee395b4"
   gem "rake", "~> 13.0"
   gem "rspec", "~> 3.13"
   gem "rubocop", "~> 1.87.0"
